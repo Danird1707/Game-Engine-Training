@@ -1,0 +1,10 @@
+#pragma once
+
+#include "Module.h";
+
+#include <dxgi1_6.h>
+
+
+class modulo : public Module {
+
+};
