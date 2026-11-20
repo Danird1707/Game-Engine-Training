@@ -1,5 +1,10 @@
 #include "Globals.h"
 #include "D3D12Module.h"
+#include "ImGuiPass.h"
+
+
+
+ModuleD3D12* ModuleD3D12::s_instance = nullptr;
 
 ModuleD3D12::ModuleD3D12() {
 
@@ -7,10 +12,19 @@ ModuleD3D12::ModuleD3D12() {
 
 ModuleD3D12::ModuleD3D12(HWND hwnd) {
 	wnd = hwnd;
+	s_instance = this;
 }
+
+void ModuleD3D12::Flush() {
+	queue->Signal(fence.Get(), ++FenceCounter);
+	fence->SetEventOnCompletion(FenceCounter, event);
+	WaitForSingleObject(event, INFINITE);
+}
+
 
 bool ModuleD3D12::init() {
 	HRESULT hr;
+	s_instance = this;
 
 	#if defined(_DEBUG)
 		ComPtr<ID3D12Debug> debugInterface;
@@ -53,7 +67,10 @@ bool ModuleD3D12::init() {
 	#endif
 
 	///////////////////////////////////////////////////
+	
 
+	m_ImGuiPass = new ImGuiPass(device.Get(), wnd);
+	
 	//Create allocator
 		for (int i = 0; i < BUFFERCOUNT; ++i) {
 			hr = device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator), &allocator[i]);
@@ -76,7 +93,10 @@ bool ModuleD3D12::init() {
 
 	//Create swap-chain
 		RECT winSize;
+		
 		if (!GetWindowRect(wnd, &winSize)) { return false; }
+		backbufferSize[0] = { winSize.right - winSize.left };
+		backbufferSize[1] = { winSize.bottom - winSize.top };
 		DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
 		swapChainDesc.Width = winSize.right - winSize.left;
 		swapChainDesc.Height = winSize.bottom - winSize.top ;
@@ -144,14 +164,18 @@ D3D12_CPU_DESCRIPTOR_HANDLE ModuleD3D12::getRenderTargetDescriptor()
 void ModuleD3D12::preRender() 
 {
 	HRESULT hr;
-	
+	bool show_demo_window = true;
 	currentBackBufferIdx = swapChain->GetCurrentBackBufferIndex();
 	if (fence->GetCompletedValue() < FenceValues[currentBackBufferIdx]) {
 		hr = fence->SetEventOnCompletion(FenceValues[currentBackBufferIdx], event);
+		if (FAILED(hr)) {
+
+			LOG("Failed to set event on fence");
+		}
 		DWORD waitResult = WaitForSingleObject(event, INFINITE);
 	}
 	hr = allocator[currentBackBufferIdx]->Reset();
-	
+	m_ImGuiPass->startFrame();
 	if (FAILED(hr)) {
 
 		LOG("Failed to reset allocator");
@@ -159,16 +183,31 @@ void ModuleD3D12::preRender()
 }
 
 void ModuleD3D12::postRender() 
-{
+{	
+	HRESULT hr;
+	m_ImGuiPass->record(list.Get());
+	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+	list->ResourceBarrier(1, &barrier);
+	hr = list->Close();
+
+	if (FAILED(hr)) {
+
+		LOG("Failed to close Commandlist");
+	}
+
+	ID3D12CommandList* ppCommandLists[] = { list.Get() };
+	queue->ExecuteCommandLists(UINT(std::size(ppCommandLists)), ppCommandLists);
 	queue->Signal(fence.Get(), ++FenceCounter);
 	FenceValues[currentBackBufferIdx] = FenceCounter;
 	UINT syncInterval = vsync ? 1 : 0;
 	UINT presentFlags = (!vsync && allowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
 	swapChain->Present(syncInterval, presentFlags);
+
 }
 
 void ModuleD3D12::render() 
-{
+{	
+	/*
 	HRESULT hr;
 
 	hr = list->Reset(allocator[currentBackBufferIdx].Get(), nullptr);
@@ -177,26 +216,18 @@ void ModuleD3D12::render()
 		LOG("Failed to reset command list");
 	}
 
-	CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	list->ResourceBarrier(1, &barrier);
 
-	D3D12_CPU_DESCRIPTOR_HANDLE rtv = getRenderTargetDescriptor();
+	rtv = getRenderTargetDescriptor();
 
 	//Reccord clear render target view
-	Vector4 rgb(1.0f, 0.0f, 0.0f, 1.0f);
-	list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
-
-	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-	list->ResourceBarrier(1, &barrier);
-
-	hr = list->Close();
-	if (FAILED(hr)) {
-
-		LOG("Failed to close Commandlist");
-	}
-
-	ID3D12CommandList* ppCommandLists[] = { list.Get() };
-	queue->ExecuteCommandLists(UINT(std::size(ppCommandLists)), ppCommandLists);
+	//Vector4 rgb(1.0f, 0.0f, 0.0f, 1.0f);
+	//list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
+	list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+	//ImGui::ShowDemoWindow();
+	//ImGui::Text("Hello world");
+	*/
 }
 
 void ModuleD3D12::update() {
@@ -228,6 +259,11 @@ bool ModuleD3D12::cleanUp()
 		event = NULL;
 	}
 
+	//Shutdown ImGui
+	m_ImGuiPass->~ImGuiPass();
+	if (s_instance == this) {
+		s_instance = nullptr;
+	}
 	device.Reset();
 	adapter.Reset();
 	factory.Reset();
