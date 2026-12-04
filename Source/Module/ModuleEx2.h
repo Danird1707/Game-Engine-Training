@@ -11,6 +11,7 @@ public:
 	bool init() override;
 	void render() override;
 	bool EmptyRootSignature();
+
 private:
 	ComPtr<ID3D12Resource> VertexBuffer;
 	ComPtr<ID3D12PipelineState> pso;

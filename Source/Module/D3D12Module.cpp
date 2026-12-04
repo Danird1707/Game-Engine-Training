@@ -22,6 +22,22 @@ void ModuleD3D12::Flush() {
 }
 
 
+bool ModuleD3D12::resetCommandList(ComPtr<ID3D12PipelineState> pso) {
+
+	HRESULT hr;
+
+	hr = list->Reset(allocator[currentBackBufferIdx].Get(), pso.Get());
+
+	if (FAILED(hr)) {
+
+		LOG("Failed to reset command list");
+		return false;
+	}
+	return true;
+}
+
+
+
 bool ModuleD3D12::init() {
 	HRESULT hr;
 	s_instance = this;
@@ -123,7 +139,6 @@ bool ModuleD3D12::init() {
 		
 
 		//Create Despcriptor heap
-		D3D12_DESCRIPTOR_HEAP_DESC heapdesc = {};
 		heapdesc.NumDescriptors = 2;
 		heapdesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 
@@ -184,16 +199,6 @@ void ModuleD3D12::preRender()
 
 void ModuleD3D12::postRender() 
 {	
-	HRESULT hr;
-	m_ImGuiPass->record(list.Get());
-	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-	list->ResourceBarrier(1, &barrier);
-	hr = list->Close();
-
-	if (FAILED(hr)) {
-
-		LOG("Failed to close Commandlist");
-	}
 
 	ID3D12CommandList* ppCommandLists[] = { list.Get() };
 	queue->ExecuteCommandLists(UINT(std::size(ppCommandLists)), ppCommandLists);
@@ -207,14 +212,8 @@ void ModuleD3D12::postRender()
 
 void ModuleD3D12::render() 
 {	
-	/*
-	HRESULT hr;
-
-	hr = list->Reset(allocator[currentBackBufferIdx].Get(), nullptr);
-	if (FAILED(hr)) {
-
-		LOG("Failed to reset command list");
-	}
+	
+	bool ok = resetCommandList(nullptr);
 
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	list->ResourceBarrier(1, &barrier);
@@ -227,7 +226,17 @@ void ModuleD3D12::render()
 	list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
 	//ImGui::ShowDemoWindow();
 	//ImGui::Text("Hello world");
-	*/
+	m_ImGuiPass->record(list.Get());
+	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+	list->ResourceBarrier(1, &barrier);
+	HRESULT hr;
+	hr = list->Close();
+
+	if (FAILED(hr)) {
+
+		LOG("Failed to close Commandlist");
+	}
+	
 }
 
 void ModuleD3D12::update() {

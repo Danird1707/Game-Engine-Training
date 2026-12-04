@@ -33,6 +33,7 @@ public:
 	void Flush();
 	long getBackBufferWidth() { return backbufferSize[0]; }
 	long getBackBufferHeight() { return backbufferSize[1]; }
+	bool resetCommandList(ComPtr<ID3D12PipelineState> pso);
 private:
 	ComPtr<IDXGIAdapter4> adapter;
 	ComPtr<ID3D12Device5> device;
@@ -56,4 +57,5 @@ private:
 	static ModuleD3D12* s_instance;
 	CD3DX12_RESOURCE_BARRIER barrier;
 	long backbufferSize[2] = { 0,0 };
+	D3D12_DESCRIPTOR_HEAP_DESC heapdesc = {};
 };

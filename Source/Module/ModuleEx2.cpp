@@ -26,10 +26,13 @@ bool ModuleEx2::EmptyRootSignature() {
 
 bool ModuleEx2::init() {
 
+
+	
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
 	ModuleResources resources;
 	Vertex vertex;
 	VertexBuffer = resources.CreateDefaultBuffer(vertices, sizeof(vertices));
+
 
 	//Create vertex buffer view
 	vbv.BufferLocation = VertexBuffer->GetGPUVirtualAddress();
@@ -78,13 +81,7 @@ void ModuleEx2::render() {
 	auto rtv = d3d12->GetRenderTargetDescriptor();
 
 	//Draw triangle
-	HRESULT hr;
-
-	hr = cmdList->Reset(d3d12->GetAllocator().Get(), pso.Get());
-	if (FAILED(hr)) {
-
-		LOG("Failed to reset command list");
-	}
+	bool ok = d3d12->resetCommandList(pso.Get());
 
 	CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	cmdList->ResourceBarrier(1, &barrier);
@@ -110,4 +107,13 @@ void ModuleEx2::render() {
 	cmdList->RSSetScissorRects(1, &scissor);
 	cmdList->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	cmdList->DrawInstanced(3,1,0,0);
+	HRESULT hr;
+	barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+	cmdList->ResourceBarrier(1, &barrier);
+	hr = cmdList->Close();
+
+	if (FAILED(hr)) {
+
+		LOG("Failed to close Commandlist");
+	}
 }
