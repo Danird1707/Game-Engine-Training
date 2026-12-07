@@ -199,7 +199,23 @@ void ModuleD3D12::preRender()
 
 void ModuleD3D12::postRender() 
 {	
+	//ImGui
+	//ImGui::ShowDemoWindow();
+	//ImGui::Text("Hello world");
+	//
+	m_ImGuiPass->record(list.Get());
 
+	//Close command list
+
+	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+	list->ResourceBarrier(1, &barrier);
+	HRESULT hr;
+	hr = list->Close();
+
+	if (FAILED(hr)) {
+
+		LOG("Failed to close Commandlist");
+	}
 	ID3D12CommandList* ppCommandLists[] = { list.Get() };
 	queue->ExecuteCommandLists(UINT(std::size(ppCommandLists)), ppCommandLists);
 	queue->Signal(fence.Get(), ++FenceCounter);
@@ -221,21 +237,9 @@ void ModuleD3D12::render()
 	rtv = getRenderTargetDescriptor();
 
 	//Reccord clear render target view
-	//Vector4 rgb(1.0f, 0.0f, 0.0f, 1.0f);
-	//list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
+	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
+	list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
 	list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-	//ImGui::ShowDemoWindow();
-	//ImGui::Text("Hello world");
-	m_ImGuiPass->record(list.Get());
-	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-	list->ResourceBarrier(1, &barrier);
-	HRESULT hr;
-	hr = list->Close();
-
-	if (FAILED(hr)) {
-
-		LOG("Failed to close Commandlist");
-	}
 	
 }
 

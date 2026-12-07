@@ -4,7 +4,9 @@
 #include "QuadVertex.h"
 #include "ModuleResources.h"
 #include "ReadData.h"
-
+#include "ModuleShaderDescriptors.h"
+#include "ModuleSampler.h"
+#include "Application.h"
 
 ModuleEx4::ModuleEx4(HWND wnd) {
 	m_wnd = wnd;
@@ -13,11 +15,23 @@ ModuleEx4::ModuleEx4(HWND wnd) {
 bool ModuleEx4::RootSignature() {
 
 	CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
-	CD3DX12_ROOT_PARAMETER rootParameters;
-	rootParameters.InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0); // number of 32 bit elements in a matrix
-	rootSignatureDesc.Init(1, &rootParameters, 0, nullptr,
-		D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+	CD3DX12_ROOT_PARAMETER rootParameters[2];
+	CD3DX12_DESCRIPTOR_RANGE tableRange;
+	tableRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0); // 1 SRV at t0, space 0
+	rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX); // mvp
+	rootParameters[1].InitAsDescriptorTable(1, &tableRange, D3D12_SHADER_VISIBILITY_PIXEL); // texture table
+
 	ComPtr<ID3DBlob> rootSignatureBlob;
+
+	//Create static sampler
+	CD3DX12_STATIC_SAMPLER_DESC linearWrapSampler;
+	linearWrapSampler.Init(0, // shader register s0
+		D3D12_FILTER_MIN_MAG_MIP_LINEAR, // linear filtering
+		D3D12_TEXTURE_ADDRESS_MODE_WRAP, // U
+		D3D12_TEXTURE_ADDRESS_MODE_WRAP, // V
+		D3D12_TEXTURE_ADDRESS_MODE_WRAP); // W
+	rootSignatureDesc.Init(2, rootParameters, 1, &linearWrapSampler,
+		D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
 	// TODO: Root Signature Creation From previous lecture
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
@@ -31,12 +45,15 @@ bool ModuleEx4::RootSignature() {
 }
 
 
+
 bool ModuleEx4::init() {
 
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
-	ModuleResources resources;
+	ModuleResources* resources = app->getResources();
+	ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+
 	Vertex vertex;
-	VertexBuffer = resources.CreateDefaultBuffer(vertices, sizeof(vertices));
+	VertexBuffer = resources->CreateDefaultBuffer(vertices, sizeof(vertices));
 
 	//Create Matrices
 	model = Matrix::Identity;
@@ -60,12 +77,12 @@ bool ModuleEx4::init() {
 	}
 
 	psoDesc.pRootSignature = rootSignature.Get();
-	auto dataVS = DX::ReadData(L"Exercise23DVS.cso");
-	auto dataPS = DX::ReadData(L"Exercise2PS.cso");
+	auto dataVS = DX::ReadData(L"Exercise4VS.cso");
+	auto dataPS = DX::ReadData(L"Exercise4PS.cso");
 	psoDesc.VS = { dataVS.data(), dataVS.size() };
 	psoDesc.PS = { dataPS.data(), dataPS.size() };
 
-	D3D12_INPUT_ELEMENT_DESC layout[] = {{ "MY_POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+	D3D12_INPUT_ELEMENT_DESC layout[] = {{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
 	{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 }};
 
 	psoDesc.InputLayout = { layout, sizeof(layout) / sizeof(D3D12_INPUT_ELEMENT_DESC) };
@@ -91,10 +108,19 @@ bool ModuleEx4::init() {
 		LOG("Failed to create DSV heap");
 		return false;
 	}
-	DepthBuffer = resources.CreateDepthBuffer();
+	DepthBuffer = resources->CreateDepthBuffer();
 	dsvHandle = dsvHeap->GetCPUDescriptorHandleForHeapStart();
 	instance->getDevice()->CreateDepthStencilView(DepthBuffer.Get(), nullptr, dsvHandle);
 	debugDraw = new DebugDrawPass(instance->getDevice().Get(), instance->GetQueue().Get());
+
+	//Upload textures
+	textureDog = resources->createTextureFromFile(std::wstring(L"Assets/Textures/dog.dds"));
+	UINT srvIndex = descriptors->getCurrentIndex();
+	ok = descriptors->createSRV(textureDog);
+	if (!ok) { LOG("Failed to create SRV"); }
+
+	dogHandle = descriptors->GetGPUHandle(srvIndex);
+
 	return ok;
 
 }
@@ -103,30 +129,27 @@ void ModuleEx4::render() {
 
 	ModuleD3D12* d3d12 = ModuleD3D12::GetInstance();
 	if (!d3d12) return; 
+	ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+	ModuleSampler* samplers = app->getSamplers();
 
 	auto cmdList = d3d12->getCommandList();
 	if (!cmdList) return; 
 
 	auto rtv = d3d12->GetRenderTargetDescriptor();
 
-	//Draw square
-	bool ok = d3d12->resetCommandList(pso.Get());
-
-	CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	cmdList->ResourceBarrier(1, &barrier);
-
 	rtv = d3d12->getRenderTargetDescriptor();
 	// Ejecutamos la limpieza en rojo de forma segura
 	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
+	cmdList->SetPipelineState(pso.Get());
 	cmdList->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
 	cmdList->OMSetRenderTargets(1, &rtv, FALSE, &dsvHandle);
 	cmdList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 	cmdList->SetGraphicsRootSignature(rootSignature.Get());
 	cmdList->IASetVertexBuffers(0, 1, &vbv);
 
+
 	//Assign MVP matrix to command list
 	Matrix mvp = (model * view * proj).Transpose();
-	cmdList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
 	RECT winSize;
 	if (!GetWindowRect(m_wnd, &winSize)) { LOG("Failed to get windows size"); }
 	DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
@@ -134,8 +157,13 @@ void ModuleEx4::render() {
 	float height = float(d3d12->getBackBufferHeight());
 	D3D12_VIEWPORT viewport{ 0.0, 0.0, width, height , 0.0, 1.0 };
 	D3D12_RECT scissor{ 0, 0, width, height };
-	//Debug draw
-
+	
+	//Bind the shader-visible heaps
+	ID3D12DescriptorHeap* descriptorHeaps[] = { descriptors->getHeap().Get(), samplers->getHeap().Get()};
+	cmdList->SetDescriptorHeaps(UINT(std::size(descriptorHeaps)), descriptorHeaps);
+	cmdList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
+	cmdList->SetGraphicsRootDescriptorTable(1, dogHandle);
+	//cmdList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(ModuleSampler::Type(sampler)));
 
 	//Set viewport
 	cmdList->RSSetViewports(1, &viewport);
@@ -145,15 +173,17 @@ void ModuleEx4::render() {
 	dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray); // Grid plane
 	dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f); // XYZ axis
 	debugDraw->record(d3d12->getCommandList(), width, height, view, proj);
-	HRESULT hr;
+	/*
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
 	cmdList->ResourceBarrier(1, &barrier);
+	HRESULT hr;
 	hr = cmdList->Close();
 
 	if (FAILED(hr)) {
 
 		LOG("Failed to close Commandlist");
 	}
+	*/
 }
 
 bool ModuleEx4::cleanUp() {

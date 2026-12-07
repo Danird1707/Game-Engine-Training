@@ -2,7 +2,7 @@
 
 #include "Module.h"
 #include "DebugDrawPass.h"
-
+#include "ModuleSampler.h"
 
 class ModuleEx4 : public Module {
 public:
@@ -11,6 +11,7 @@ public:
 	void render() override;
 	bool cleanUp() override;
 	bool RootSignature();
+
 private:
 	ComPtr<ID3D12Resource> VertexBuffer;
 	ComPtr<ID3D12Resource> DepthBuffer;
@@ -24,4 +25,7 @@ private:
 	DebugDrawPass* debugDraw;
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle;
 	ComPtr<ID3D12DescriptorHeap> dsvHeap;
+	ComPtr<ID3D12Resource> textureDog;
+	D3D12_GPU_DESCRIPTOR_HANDLE dogHandle;
+
 };
