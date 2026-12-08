@@ -60,4 +60,5 @@ private:
 	CD3DX12_RESOURCE_BARRIER barrier;
 	long backbufferSize[2] = { 0,0 };
 	D3D12_DESCRIPTOR_HEAP_DESC heapdesc = {};
+	bool showInformation = false;
 };

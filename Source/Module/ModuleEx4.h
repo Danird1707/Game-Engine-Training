@@ -11,6 +11,7 @@ public:
 	void render() override;
 	bool cleanUp() override;
 	bool RootSignature();
+	void resizeDepthBuffer();
 
 private:
 	ComPtr<ID3D12Resource> VertexBuffer;
@@ -27,5 +28,8 @@ private:
 	ComPtr<ID3D12DescriptorHeap> dsvHeap;
 	ComPtr<ID3D12Resource> textureDog;
 	D3D12_GPU_DESCRIPTOR_HANDLE dogHandle;
-
+	UINT depthWidth = 0;
+	UINT depthHeight = 0;
+	bool showgrid = true;
+	bool showaxis = true;
 };

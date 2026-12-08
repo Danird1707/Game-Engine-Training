@@ -21,64 +21,6 @@ void ModuleD3D12::Flush() {
 	WaitForSingleObject(event, INFINITE);
 }
 
-void ModuleD3D12::resize() {
-
-	if (!swapChain || !device || !wnd) return;
-
-	RECT clientRect = {};
-	if (!GetClientRect(wnd, &clientRect)) return;
-
-	long newWidth = clientRect.right - clientRect.left;
-	long newHeight = clientRect.bottom - clientRect.top;
-
-	if (newWidth <= 0 || newHeight <= 0) return;
-	if (newWidth == getBackBufferWidth() && newHeight == getBackBufferHeight()) return;
-
-	Flush();
-
-	for (UINT i = 0; i < BUFFERCOUNT; ++i)
-	{
-		backBuffers[i].Reset();
-		FenceValues[i] = FenceCounter;
-	}
-
-	backbufferSize[0] = newWidth;
-	backbufferSize[1] = newHeight;
-
-	DXGI_SWAP_CHAIN_DESC desc = {};
-	swapChain->GetDesc(&desc);
-
-	HRESULT hr = swapChain->ResizeBuffers(
-		BUFFERCOUNT,
-		static_cast<UINT>(getBackBufferWidth()),
-		static_cast<UINT>(getBackBufferHeight()),
-		desc.BufferDesc.Format,
-		desc.Flags
-	);
-	if (FAILED(hr))
-	{
-		LOG("Failed to resize swap chain");
-		return;
-	}
-
-	currentBackBufferIdx = swapChain->GetCurrentBackBufferIndex();
-	UINT rtvDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-	D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = heap->GetCPUDescriptorHandleForHeapStart();
-
-	for (UINT i = 0; i < BUFFERCOUNT; ++i)
-	{
-		hr = swapChain->GetBuffer(i, IID_PPV_ARGS(&backBuffers[i]));
-		if (FAILED(hr))
-		{
-			LOG("Failed to get back buffer after resize");
-			return;
-		}
-		device->CreateRenderTargetView(backBuffers[i].Get(), nullptr, rtvHandle);
-		rtvHandle.ptr += rtvDescriptorSize;
-	}
-
-	rtv = getRenderTargetDescriptor();
-}
 
 bool ModuleD3D12::resetCommandList(ComPtr<ID3D12PipelineState> pso) {
 
@@ -168,7 +110,7 @@ bool ModuleD3D12::init() {
 	//Create swap-chain
 		RECT winSize;
 		
-		if (!GetWindowRect(wnd, &winSize)) { return false; }
+		if (!GetClientRect(wnd, &winSize)) { return false; }
 		backbufferSize[0] = { winSize.right - winSize.left };
 		backbufferSize[1] = { winSize.bottom - winSize.top };
 		DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
@@ -259,8 +201,23 @@ void ModuleD3D12::postRender()
 {	
 
 	//ImGui
-	//ImGui::ShowDemoWindow();
-	//ImGui::Text("Hello world");
+	if (ImGui::BeginMainMenuBar())
+	{
+		if (ImGui::BeginMenu("Window"))
+		{
+			ImGui::MenuItem("FPS", nullptr, &showInformation);
+			ImGui::EndMenu();
+		}
+		ImGui::EndMainMenuBar();
+	}
+
+	if (showInformation)
+	{
+		ImGui::Begin("FPS");
+		ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+		ImGui::End();
+	}
+
 	m_ImGuiPass->record(list.Get());
 
 	//Close command list
@@ -310,14 +267,11 @@ bool ModuleD3D12::cleanUp()
 
 	if (device && queue && fence)
 	{
-		// 1. Incrementamos el contador y mandamos una señal a la cola de la GPU
 		FenceCounter++;
 		HRESULT hr = queue->Signal(fence.Get(), FenceCounter);
 
-		// 2. Comprobamos si la GPU ya ha terminado de procesar esa señal
 		if (fence->GetCompletedValue() < FenceCounter)
 		{
-			// Si no ha terminado, bloqueamos la CPU hasta que la GPU avise
 			hr = fence->SetEventOnCompletion(FenceCounter, event);
 			if (SUCCEEDED(hr)) {
 				WaitForSingleObject(event, INFINITE);
@@ -338,4 +292,84 @@ bool ModuleD3D12::cleanUp()
 	adapter.Reset();
 	factory.Reset();
 	return true;
+}
+
+void ModuleD3D12::resize()
+{
+	if (!swapChain || !device || !wnd || !heap)
+		return;
+
+	RECT clientRect = {};
+	if (!GetClientRect(wnd, &clientRect))
+		return;
+
+	const UINT newWidth =
+		static_cast<UINT>(clientRect.right - clientRect.left);
+	const UINT newHeight =
+		static_cast<UINT>(clientRect.bottom - clientRect.top);
+
+	if (newWidth == 0 || newHeight == 0)
+		return;
+
+	if (newWidth == static_cast<UINT>(backbufferSize[0]) &&
+		newHeight == static_cast<UINT>(backbufferSize[1]))
+		return;
+
+	Flush();
+
+	for (UINT i = 0; i < BUFFERCOUNT; ++i)
+	{
+		backBuffers[i].Reset();
+		FenceValues[i] = 0;
+	}
+
+	DXGI_SWAP_CHAIN_DESC desc = {};
+	HRESULT hr = swapChain->GetDesc(&desc);
+	if (FAILED(hr))
+	{
+		LOG("Failed to get swap-chain description");
+		return;
+	}
+
+	hr = swapChain->ResizeBuffers(
+		BUFFERCOUNT,
+		newWidth,
+		newHeight,
+		desc.BufferDesc.Format,
+		desc.Flags);
+
+	if (FAILED(hr))
+	{
+		LOG("Failed to resize swap chain");
+		return;
+	}
+
+	backbufferSize[0] = static_cast<long>(newWidth);
+	backbufferSize[1] = static_cast<long>(newHeight);
+
+	const UINT rtvDescriptorSize =
+		device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+	D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle =
+		heap->GetCPUDescriptorHandleForHeapStart();
+
+	for (UINT i = 0; i < BUFFERCOUNT; ++i)
+	{
+		hr = swapChain->GetBuffer(i, IID_PPV_ARGS(&backBuffers[i]));
+		if (FAILED(hr))
+		{
+			LOG("Failed to get back buffer after resize");
+			return;
+		}
+
+		device->CreateRenderTargetView(
+			backBuffers[i].Get(),
+			nullptr,
+			rtvHandle);
+
+		rtvHandle.ptr += rtvDescriptorSize;
+	}
+
+	currentBackBufferIdx = swapChain->GetCurrentBackBufferIndex();
+	rtv = getRenderTargetDescriptor();
 }

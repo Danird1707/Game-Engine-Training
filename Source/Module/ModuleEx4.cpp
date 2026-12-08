@@ -45,7 +45,35 @@ bool ModuleEx4::RootSignature() {
 	return true;
 }
 
+void ModuleEx4::resizeDepthBuffer()
+{
+	ModuleD3D12* d3d12 = ModuleD3D12::GetInstance();
+	if (!d3d12 || !dsvHeap)
+		return;
 
+	const UINT width = static_cast<UINT>(d3d12->getBackBufferWidth());
+	const UINT height = static_cast<UINT>(d3d12->getBackBufferHeight());
+
+	if (width == 0 || height == 0 ||
+		(width == depthWidth && height == depthHeight))
+		return;
+
+	DepthBuffer.Reset();
+	DepthBuffer = app->getResources()->CreateDepthBuffer();
+
+	if (!DepthBuffer)
+	{
+		LOG("Failed to recreate depth buffer");
+		return;
+	}
+
+	dsvHandle = dsvHeap->GetCPUDescriptorHandleForHeapStart();
+	d3d12->getDevice()->CreateDepthStencilView(
+		DepthBuffer.Get(), nullptr, dsvHandle);
+
+	depthWidth = width;
+	depthHeight = height;
+}
 
 bool ModuleEx4::init() {
 
@@ -110,12 +138,15 @@ bool ModuleEx4::init() {
 		return false;
 	}
 	DepthBuffer = resources->CreateDepthBuffer();
+	depthWidth = static_cast<UINT>(instance->getBackBufferWidth());
+	depthHeight = static_cast<UINT>(instance->getBackBufferHeight());
+
 	dsvHandle = dsvHeap->GetCPUDescriptorHandleForHeapStart();
 	instance->getDevice()->CreateDepthStencilView(DepthBuffer.Get(), nullptr, dsvHandle);
 	debugDraw = new DebugDrawPass(instance->getDevice().Get(), instance->GetQueue().Get());
 
 	//Upload textures
-	textureDog = resources->createTextureFromFile(std::wstring(L"Assets/Textures/dog.dds"));
+	textureDog = resources->createTextureFromFile(std::wstring(L"assets/resource_files/dog.dds"));
 	UINT srvIndex = descriptors->getCurrentIndex();
 	ok = descriptors->createSRV(textureDog);
 	if (!ok) { LOG("Failed to create SRV"); }
@@ -139,7 +170,8 @@ void ModuleEx4::render() {
 	auto rtv = d3d12->GetRenderTargetDescriptor();
 
 	rtv = d3d12->getRenderTargetDescriptor();
-	// Ejecutamos la limpieza en rojo de forma segura
+	
+	resizeDepthBuffer();
 	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
 	cmdList->SetPipelineState(pso.Get());
 	cmdList->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
@@ -175,20 +207,12 @@ void ModuleEx4::render() {
 	cmdList->RSSetScissorRects(1, &scissor);
 	cmdList->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	cmdList->DrawInstanced(6, 1, 0, 0);
-	dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray); // Grid plane
-	dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f); // XYZ axis
+	if (showgrid)
+		dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
+
+	if (showaxis)
+		dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
 	debugDraw->record(d3d12->getCommandList(), width, height, camView, camProj);
-	/*
-	barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-	cmdList->ResourceBarrier(1, &barrier);
-	HRESULT hr;
-	hr = cmdList->Close();
-
-	if (FAILED(hr)) {
-
-		LOG("Failed to close Commandlist");
-	}
-	*/
 }
 
 bool ModuleEx4::cleanUp() {
