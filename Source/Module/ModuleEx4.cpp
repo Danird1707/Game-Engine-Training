@@ -7,6 +7,7 @@
 #include "ModuleShaderDescriptors.h"
 #include "ModuleSampler.h"
 #include "Application.h"
+#include "CameraModule.h"
 
 ModuleEx4::ModuleEx4(HWND wnd) {
 	m_wnd = wnd;
@@ -51,7 +52,7 @@ bool ModuleEx4::init() {
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
 	ModuleResources* resources = app->getResources();
 	ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
-
+	CameraModule* camera = app->getCamera();
 	Vertex vertex;
 	VertexBuffer = resources->CreateDefaultBuffer(vertices, sizeof(vertices));
 
@@ -149,9 +150,13 @@ void ModuleEx4::render() {
 
 
 	//Assign MVP matrix to command list
-	Matrix mvp = (model * view * proj).Transpose();
+	CameraModule* camera = app->getCamera();
+	Matrix camView = camera->getViewMatrix();
+	Matrix camProj = camera->getProjectionMatrix();
+
+	Matrix mvp = (model * camView * camProj).Transpose();
 	RECT winSize;
-	if (!GetWindowRect(m_wnd, &winSize)) { LOG("Failed to get windows size"); }
+	if (!GetClientRect(m_wnd, &winSize)) { LOG("Failed to get windows size"); }
 	DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
 	float width = float(d3d12->getBackBufferWidth());
 	float height = float(d3d12->getBackBufferHeight());
@@ -172,7 +177,7 @@ void ModuleEx4::render() {
 	cmdList->DrawInstanced(6, 1, 0, 0);
 	dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray); // Grid plane
 	dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f); // XYZ axis
-	debugDraw->record(d3d12->getCommandList(), width, height, view, proj);
+	debugDraw->record(d3d12->getCommandList(), width, height, camView, camProj);
 	/*
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
 	cmdList->ResourceBarrier(1, &barrier);

@@ -34,6 +34,8 @@ public:
 	long getBackBufferWidth() { return backbufferSize[0]; }
 	long getBackBufferHeight() { return backbufferSize[1]; }
 	bool resetCommandList(ComPtr<ID3D12PipelineState> pso);
+	void resize();
+
 private:
 	ComPtr<IDXGIAdapter4> adapter;
 	ComPtr<ID3D12Device5> device;

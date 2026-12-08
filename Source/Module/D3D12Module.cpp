@@ -21,6 +21,64 @@ void ModuleD3D12::Flush() {
 	WaitForSingleObject(event, INFINITE);
 }
 
+void ModuleD3D12::resize() {
+
+	if (!swapChain || !device || !wnd) return;
+
+	RECT clientRect = {};
+	if (!GetClientRect(wnd, &clientRect)) return;
+
+	long newWidth = clientRect.right - clientRect.left;
+	long newHeight = clientRect.bottom - clientRect.top;
+
+	if (newWidth <= 0 || newHeight <= 0) return;
+	if (newWidth == getBackBufferWidth() && newHeight == getBackBufferHeight()) return;
+
+	Flush();
+
+	for (UINT i = 0; i < BUFFERCOUNT; ++i)
+	{
+		backBuffers[i].Reset();
+		FenceValues[i] = FenceCounter;
+	}
+
+	backbufferSize[0] = newWidth;
+	backbufferSize[1] = newHeight;
+
+	DXGI_SWAP_CHAIN_DESC desc = {};
+	swapChain->GetDesc(&desc);
+
+	HRESULT hr = swapChain->ResizeBuffers(
+		BUFFERCOUNT,
+		static_cast<UINT>(getBackBufferWidth()),
+		static_cast<UINT>(getBackBufferHeight()),
+		desc.BufferDesc.Format,
+		desc.Flags
+	);
+	if (FAILED(hr))
+	{
+		LOG("Failed to resize swap chain");
+		return;
+	}
+
+	currentBackBufferIdx = swapChain->GetCurrentBackBufferIndex();
+	UINT rtvDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = heap->GetCPUDescriptorHandleForHeapStart();
+
+	for (UINT i = 0; i < BUFFERCOUNT; ++i)
+	{
+		hr = swapChain->GetBuffer(i, IID_PPV_ARGS(&backBuffers[i]));
+		if (FAILED(hr))
+		{
+			LOG("Failed to get back buffer after resize");
+			return;
+		}
+		device->CreateRenderTargetView(backBuffers[i].Get(), nullptr, rtvHandle);
+		rtvHandle.ptr += rtvDescriptorSize;
+	}
+
+	rtv = getRenderTargetDescriptor();
+}
 
 bool ModuleD3D12::resetCommandList(ComPtr<ID3D12PipelineState> pso) {
 
@@ -199,14 +257,13 @@ void ModuleD3D12::preRender()
 
 void ModuleD3D12::postRender() 
 {	
+
 	//ImGui
 	//ImGui::ShowDemoWindow();
 	//ImGui::Text("Hello world");
-	//
 	m_ImGuiPass->record(list.Get());
 
 	//Close command list
-
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
 	list->ResourceBarrier(1, &barrier);
 	HRESULT hr;
@@ -235,11 +292,11 @@ void ModuleD3D12::render()
 	list->ResourceBarrier(1, &barrier);
 
 	rtv = getRenderTargetDescriptor();
-
 	//Reccord clear render target view
 	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
 	list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
 	list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+	
 	
 }
 
