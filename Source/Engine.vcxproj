@@ -184,11 +184,8 @@
     <ClInclude Include="ModuleInput.h" />
     <ClInclude Include="Module\CameraModule.h" />
     <ClInclude Include="Module\D3D12Module.h" />
-    <ClInclude Include="Module\Model.h" />
     <ClInclude Include="Module\ModuleEx23D.h" />
     <ClInclude Include="Module\ModuleEx4.h" />
-    <ClInclude Include="Module\ModuleEx5.h" />
-    <ClInclude Include="Module\ModuleMesh.h" />
     <ClInclude Include="Module\ModuleResources.h" />
     <ClInclude Include="Module\ModuleEx1.h" />
     <ClInclude Include="Module\ModuleEx2.h" />
@@ -288,13 +285,10 @@
     <ClCompile Include="ModuleInput.cpp" />
     <ClCompile Include="Module\CameraModule.cpp" />
     <ClCompile Include="Module\D3D12Module.cpp" />
-    <ClCompile Include="Module\Model.cpp" />
     <ClCompile Include="Module\ModuleEx1.cpp" />
     <ClCompile Include="Module\ModuleEx2.cpp" />
     <ClCompile Include="Module\ModuleEx23D.cpp" />
     <ClCompile Include="Module\ModuleEx4.cpp" />
-    <ClCompile Include="Module\ModuleEx5.cpp" />
-    <ClCompile Include="Module\ModuleMesh.cpp" />
     <ClCompile Include="Module\ModuleResources.cpp" />
     <ClCompile Include="Module\ModuleSampler.cpp" />
     <ClCompile Include="Module\ModuleShaderDescriptors.cpp" />
