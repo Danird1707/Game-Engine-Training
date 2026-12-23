@@ -14,6 +14,7 @@ public:
 	void reset();
 	void AllocateDescriptor();
 	ComPtr<ID3D12DescriptorHeap> getHeap() { return srvHeap; }
+	UINT createNullTexture2DSRV();
 
 private:
 	ComPtr<ID3D12DescriptorHeap> srvHeap;
