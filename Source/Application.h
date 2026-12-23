@@ -6,7 +6,13 @@
 #include <vector>
 #include <chrono>
 
+
+class ModuleSampler;
 class Module;
+class ModuleShaderDescriptors;
+class ModuleResources;
+class ModuleD3D12;
+class CameraModule;
 
 class Application
 {
@@ -26,7 +32,11 @@ public:
 
     bool                        isPaused() const { return paused; }
     bool                        setPaused(bool p) { paused = p; return paused; }
-
+    ModuleSampler*              getSamplers() { return sampler; }
+    ModuleResources*            getResources() { return resources; }
+    ModuleShaderDescriptors*    getShaderDescriptors() { return shaderDescriptors; }
+    ModuleD3D12*                getModuleD3D12() {return d3d12;}
+    CameraModule*               getCamera() { return camera; }
 private:
     enum { MAX_FPS_TICKS = 30 };
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
@@ -39,6 +49,12 @@ private:
     uint64_t  tickSum = 0;
     uint64_t  elapsedMilis = 0;
     bool      paused = false;
+
+    ModuleSampler* sampler = nullptr;
+    ModuleResources* resources = nullptr;
+    ModuleShaderDescriptors* shaderDescriptors = nullptr;
+    ModuleD3D12* d3d12 = nullptr;
+    CameraModule* camera = nullptr;
 };
 
 extern Application* app;

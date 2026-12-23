@@ -11,7 +11,7 @@
 #include <shellapi.h>
 #include <dxgi1_6.h>
 #include "dxgidebug.h"
-
+#include "Module/D3D12Module.h"
 #include "Keyboard.h"
 #include "Mouse.h"
 
@@ -224,6 +224,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         }
         else {
             app->setPaused(false);
+            if (app) app->setPaused(false);
+            app->getModuleD3D12()->resize();
         }
         break;
     case WM_SYSKEYDOWN:

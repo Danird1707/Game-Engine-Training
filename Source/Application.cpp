@@ -2,12 +2,28 @@
 #include "Application.h"
 #include "ModuleInput.h"
 #include "Module/D3D12Module.h"
-#include "Module/Ex1.h"
+#include "Module/ModuleEx1.h"
+#include "Module/ModuleEx2.h"
+#include "Module/ModuleEx23D.h"
+#include "Module/ModuleEx4.h"
+#include "Module/ModuleSampler.h"
+#include "Module/ModuleResources.h"
+#include "Module/ModuleShaderDescriptors.h"
+#include "Module/CameraModule.h"
 
 Application::Application(int argc, wchar_t** argv, void* hWnd)
 {    
     modules.push_back(new ModuleInput((HWND)hWnd));
-    modules.push_back(new ModuleD3D12((HWND)hWnd));
+    modules.push_back(d3d12 = new ModuleD3D12((HWND)hWnd));
+    modules.push_back(camera = new CameraModule());
+    //modules.push_back(new ModuleEx1());
+    //modules.push_back(new ModuleEx2((HWND)hWnd));
+    //modules.push_back(new ModuleEx23D((HWND)hWnd));
+    modules.push_back(resources = new ModuleResources());
+    modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
+    modules.push_back(sampler = new ModuleSampler());
+    modules.push_back(new ModuleEx4((HWND)hWnd));
+    
 }
 
 Application::~Application()
