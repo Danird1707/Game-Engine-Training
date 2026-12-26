@@ -14,6 +14,4 @@ public:
 	bool LoadTextureFromFile(const std::filesystem::path &path, ScratchImage& image);
 	ComPtr<ID3D12Resource> createTextureFromFile(const std::filesystem::path& path);
 private:
-	ComPtr<ID3D12PipelineState> pso;
-
 };

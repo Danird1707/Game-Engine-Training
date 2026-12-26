@@ -125,6 +125,11 @@ bool ModuleEx4::init() {
 	psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
 	psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
 	bool ok = SUCCEEDED(instance->getDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
+	if (!ok)
+	{
+		LOG("Failed to create graphics pipeline state");
+		return false;
+	}
 
 	//Inicialize depthbuffer
 	D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc = {};
@@ -148,12 +153,15 @@ bool ModuleEx4::init() {
 	//Upload textures
 	textureDog = resources->createTextureFromFile(std::wstring(L"assets/resource_files/dog.dds"));
 	UINT srvIndex = descriptors->getCurrentIndex();
-	ok = descriptors->createSRV(textureDog);
-	if (!ok) { LOG("Failed to create SRV"); }
+	ok = descriptors->createSRV(textureDog.Get());
+	if (!ok) { 
+		LOG("Failed to create SRV"); 
+		return false;
+	}
 
 	dogHandle = descriptors->GetGPUHandle(srvIndex);
 
-	return ok;
+	return true;
 
 }
 
@@ -167,9 +175,7 @@ void ModuleEx4::render() {
 	auto cmdList = d3d12->getCommandList();
 	if (!cmdList) return; 
 
-	auto rtv = d3d12->GetRenderTargetDescriptor();
-
-	rtv = d3d12->getRenderTargetDescriptor();
+	auto rtv = d3d12->getRenderTargetDescriptor();
 	
 	resizeDepthBuffer();
 	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
@@ -187,9 +193,6 @@ void ModuleEx4::render() {
 	Matrix camProj = camera->getProjectionMatrix();
 
 	Matrix mvp = (model * camView * camProj).Transpose();
-	RECT winSize;
-	if (!GetClientRect(m_wnd, &winSize)) { LOG("Failed to get windows size"); }
-	DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
 	float width = float(d3d12->getBackBufferWidth());
 	float height = float(d3d12->getBackBufferHeight());
 	D3D12_VIEWPORT viewport{ 0.0, 0.0, width, height , 0.0, 1.0 };
@@ -200,7 +203,6 @@ void ModuleEx4::render() {
 	cmdList->SetDescriptorHeaps(UINT(std::size(descriptorHeaps)), descriptorHeaps);
 	cmdList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
 	cmdList->SetGraphicsRootDescriptorTable(1, dogHandle);
-	//cmdList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(ModuleSampler::Type(sampler)));
 
 	//Set viewport
 	cmdList->RSSetViewports(1, &viewport);

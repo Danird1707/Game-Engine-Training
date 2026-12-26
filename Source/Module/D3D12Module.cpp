@@ -248,11 +248,11 @@ void ModuleD3D12::render()
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	list->ResourceBarrier(1, &barrier);
 
-	rtv = getRenderTargetDescriptor();
+	//rtv = getRenderTargetDescriptor();
 	//Reccord clear render target view
-	Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
-	list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
-	list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+	//Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
+	//list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
+	//list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
 	
 	
 }

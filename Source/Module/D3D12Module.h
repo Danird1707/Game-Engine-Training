@@ -28,11 +28,10 @@ public:
 	ID3D12Resource* getBackBuffer() { return backBuffers[currentBackBufferIdx].Get(); }
 	ID3D12GraphicsCommandList4* getCommandList() { return list.Get(); }
 	static ModuleD3D12* GetInstance() { return s_instance; }
-	D3D12_CPU_DESCRIPTOR_HANDLE GetRenderTargetDescriptor() { return rtv; }
 	ComPtr<ID3D12Device5> getDevice() { return device; }
 	void Flush();
-	long getBackBufferWidth() { return backbufferSize[0]; }
-	long getBackBufferHeight() { return backbufferSize[1]; }
+	long getBackBufferWidth() const { return backbufferSize[0]; }
+	long getBackBufferHeight() const { return backbufferSize[1]; }
 	bool resetCommandList(ComPtr<ID3D12PipelineState> pso);
 	void resize();
 

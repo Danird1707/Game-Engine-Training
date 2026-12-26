@@ -2,9 +2,8 @@
 
 #include "CameraModule.h"
 #include "Keyboard.h"
-#include <chrono>
 #include "D3D12Module.h"
-
+#include "Application.h"
 
 CameraModule::CameraModule() {
 
@@ -19,7 +18,6 @@ bool CameraModule::init() {
 	nearPlane = 0.1f;
 	farPlane = 250.0f;
 	view = Matrix::CreateLookAt(position, Vector3(0.0f, 0.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f));
-	lastMilis = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 	fovH = DirectX::XM_PIDIV4;
 	SetFOV(fovH);
 	return true;
@@ -28,14 +26,7 @@ bool CameraModule::init() {
 
 void CameraModule::update() {
 
-	UINT64 currentMilis = static_cast<UINT64>(
-		std::chrono::duration_cast<std::chrono::milliseconds>(
-			std::chrono::steady_clock::now().time_since_epoch()).count());
-
-	elapsedMilis = currentMilis - lastMilis;
-	lastMilis = currentMilis;
-
-	float elapsedSec = static_cast<float>(elapsedMilis) * 0.001f;
+	float elapsedSec = static_cast<float>(app->getElapsedMilis()) * 0.001f;
 	if (elapsedSec <= 0.0f)
 	{
 		return;

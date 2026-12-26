@@ -8,8 +8,8 @@ public:
 	CameraModule();
 	bool init() override;
 	void update() override;
-	Matrix getProjectionMatrix() { return proj; }
-	Matrix getViewMatrix() { return view; }
+	Matrix getProjectionMatrix() const { return proj; }
+	Matrix getViewMatrix() const { return view; }
 	void LookAt(float x, float y, float z);
 	void SetFOV(float newFovH);
 	void setAspectRatio(float aspect);
@@ -27,6 +27,4 @@ private:
 	Quaternion rotation;
 	Vector3 position;
 	float aspectRatio;
-	UINT64  lastMilis = 0;
-	UINT64  elapsedMilis = 0;
 };

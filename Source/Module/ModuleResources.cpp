@@ -87,6 +87,8 @@ bool ModuleResources::LoadTextureFromFile(const std::filesystem::path& path, Scr
 			image.GetMetadata(), DirectX::TEX_FILTER_DEFAULT, 0, mipChain)))
 			image = std::move(mipChain);
 	}
+	
+	return true;
 }
 
 ComPtr<ID3D12Resource> ModuleResources::createTextureFromFile(const std::filesystem::path& path) {

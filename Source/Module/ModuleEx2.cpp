@@ -78,7 +78,7 @@ void ModuleEx2::render() {
 	auto cmdList = d3d12->getCommandList();
 	if (!cmdList) return; // Si el command list no está listo, salimos
 
-	auto rtv = d3d12->GetRenderTargetDescriptor();
+	auto rtv = d3d12->getRenderTargetDescriptor();
 
 	//Draw triangle
 	bool ok = d3d12->resetCommandList(pso.Get());

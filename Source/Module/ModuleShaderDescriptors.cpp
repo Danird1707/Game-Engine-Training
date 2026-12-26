@@ -9,7 +9,8 @@ UINT ModuleShaderDescriptors::createNullTexture2DSRV()
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
 
 	UINT descriptorIndex = index;
-	AllocateDescriptor();
+	D3D12_CPU_DESCRIPTOR_HANDLE nextFreeSlot = GetCPUHandle(index);
+	index += 1;
 
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
 	srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -27,7 +28,7 @@ UINT ModuleShaderDescriptors::createNullTexture2DSRV()
 	return descriptorIndex;
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::GetCPUHandle(UINT index) {
+D3D12_CPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::GetCPUHandle(UINT index) const{
 		
 	D3D12_CPU_DESCRIPTOR_HANDLE handle = srvHeap->GetCPUDescriptorHandleForHeapStart();
 	handle.ptr += static_cast<SIZE_T>(index) * m_descriptorSize;
@@ -35,7 +36,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::GetCPUHandle(UINT index) {
 
 }
 
-D3D12_GPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::GetGPUHandle(UINT index) {
+D3D12_GPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::GetGPUHandle(UINT index) const{
 
 	D3D12_GPU_DESCRIPTOR_HANDLE handle = srvHeap->GetGPUDescriptorHandleForHeapStart();
 	handle.ptr += static_cast<SIZE_T>(index) * m_descriptorSize;
@@ -64,30 +65,29 @@ bool ModuleShaderDescriptors::init() {
 	return true;
 }
 
-bool ModuleShaderDescriptors::createSRV(ComPtr<ID3D12Resource> texture) {
+bool ModuleShaderDescriptors::createSRV(ID3D12Resource* texture) {
 
+	if (!texture) {
+		LOG("No texture found");
+		return false;
+	}
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
 	ModuleResources resources;
-	AllocateDescriptor();
+	D3D12_CPU_DESCRIPTOR_HANDLE nextFreeSlot = GetCPUHandle(index);
+	index += 1;
 
 	//Create shader resource view
-	instance->getDevice().Get()->CreateShaderResourceView(texture.Get(), nullptr, nextFreeSlot);
+	instance->getDevice().Get()->CreateShaderResourceView(texture, nullptr, nextFreeSlot);
 	
 
 	return true;
 }
 
-void ModuleShaderDescriptors::AllocateDescriptor() {
-
-	nextFreeSlot = GetCPUHandle(index);
-	index += 1;
-}
 
 void ModuleShaderDescriptors::reset() {
 
 	ModuleD3D12* instance = ModuleD3D12::GetInstance();
 	instance->Flush();
-	nextFreeSlot = srvHeap->GetCPUDescriptorHandleForHeapStart();
 	index = 0;
 }
 

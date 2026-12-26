@@ -16,7 +16,7 @@ void ModuleEx1::render() {
     auto cmdList = d3d12->getCommandList();
     if (!cmdList) return; // Si el command list no está listo, salimos
 
-    auto rtv = d3d12->GetRenderTargetDescriptor();
+    auto rtv = d3d12->getRenderTargetDescriptor();
 
     // Ejecutamos la limpieza en rojo de forma segura
     Vector4 rgb(1.0f, 0.0f, 0.0f, 1.0f);
