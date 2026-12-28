@@ -84,9 +84,6 @@ bool ModuleD3D12::init() {
 
 	///////////////////////////////////////////////////
 	
-
-	m_ImGuiPass = new ImGuiPass(device.Get(), wnd);
-	
 	//Create allocator
 		for (int i = 0; i < BUFFERCOUNT; ++i) {
 			hr = device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator), &allocator[i]);
@@ -190,7 +187,6 @@ void ModuleD3D12::preRender()
 		DWORD waitResult = WaitForSingleObject(event, INFINITE);
 	}
 	hr = allocator[currentBackBufferIdx]->Reset();
-	m_ImGuiPass->startFrame();
 	if (FAILED(hr)) {
 
 		LOG("Failed to reset allocator");
@@ -199,27 +195,6 @@ void ModuleD3D12::preRender()
 
 void ModuleD3D12::postRender() 
 {	
-
-	//ImGui
-	if (ImGui::BeginMainMenuBar())
-	{
-		if (ImGui::BeginMenu("Window"))
-		{
-			ImGui::MenuItem("FPS", nullptr, &showInformation);
-			ImGui::EndMenu();
-		}
-		ImGui::EndMainMenuBar();
-	}
-
-	if (showInformation)
-	{
-		ImGui::Begin("FPS");
-		ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
-		ImGui::End();
-	}
-
-	m_ImGuiPass->record(list.Get());
-
 	//Close command list
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
 	list->ResourceBarrier(1, &barrier);
@@ -248,13 +223,7 @@ void ModuleD3D12::render()
 	barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	list->ResourceBarrier(1, &barrier);
 
-	//rtv = getRenderTargetDescriptor();
-	//Reccord clear render target view
-	//Vector4 rgb(0.0f, 0.0f, 0.0f, 1.0f);
-	//list->ClearRenderTargetView(rtv, &rgb.x, 0, nullptr);
-	//list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-	
-	
+
 }
 
 void ModuleD3D12::update() {
@@ -283,8 +252,7 @@ bool ModuleD3D12::cleanUp()
 		event = NULL;
 	}
 
-	//Shutdown ImGui
-	m_ImGuiPass->~ImGuiPass();
+
 	if (s_instance == this) {
 		s_instance = nullptr;
 	}
