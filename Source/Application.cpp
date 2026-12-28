@@ -10,6 +10,8 @@
 #include "Module/ModuleResources.h"
 #include "Module/ModuleShaderDescriptors.h"
 #include "Module/CameraModule.h"
+#include "Module/ModuleInterface.h"
+
 
 Application::Application(int argc, wchar_t** argv, void* hWnd)
 {    
@@ -23,7 +25,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd)
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(sampler = new ModuleSampler());
     modules.push_back(new ModuleEx4((HWND)hWnd));
-    
+    modules.push_back(engineinterface = new ModuleInterface((HWND)hWnd));
 }
 
 Application::~Application()

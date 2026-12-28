@@ -13,6 +13,8 @@ class ModuleShaderDescriptors;
 class ModuleResources;
 class ModuleD3D12;
 class CameraModule;
+class ModuleInterface;
+
 
 class Application
 {
@@ -55,6 +57,7 @@ private:
     ModuleShaderDescriptors* shaderDescriptors = nullptr;
     ModuleD3D12* d3d12 = nullptr;
     CameraModule* camera = nullptr;
+    ModuleInterface* engineinterface = nullptr;
 };
 
 extern Application* app;
